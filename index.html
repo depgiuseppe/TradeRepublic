@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuantumTrack • Trade Republic Portfolio Tracker</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --card: #162033;
+      --border: #24324a;
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --green: #10b981;
+      --red: #f43f5e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #111c36 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container { max-width: 1380px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 22px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 21px; font-weight: 800; letter-spacing: 0.3px; }
+    .brand span {
+      font-size: 11px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .meta { font-size: 12px; color: var(--muted); text-align: right; }
+    .meta strong { color: var(--text); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .panel h2 {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--accent);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(36, 50, 74, 0.6);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    tr:hover td { background: rgba(56, 189, 248, 0.05); }
+    .asset-cell { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+    .asset-cell img { width: 22px; height: 22px; border-radius: 6px; background: #fff; padding: 2px; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill-buy { background: rgba(16, 185, 129, 0.16); color: var(--green); }
+    .pill-sell { background: rgba(244, 63, 94, 0.16); color: var(--red); }
+    .pill-other { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+    .filter-bar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .filter-bar input {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      min-width: 240px;
+      outline: none;
+    }
+    .filter-bar input:focus { border-color: var(--accent); }
+    footer { text-align: center; color: var(--muted); font-size: 12px; padding: 14px 0 24px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span style="font-size:24px;background:none;border:none;padding:0;">📈</span>
+        <div>
+          <h1>QuantumTrack • Trade Republic</h1>
+        </div>
+        <span>GitHub Pages Live</span>
+      </div>
+      <div class="meta">
+        Aggiornato al <strong>18/12/2026 17:06</strong> · Ultima operazione: <strong>2026-12-16</strong><br/>
+        Totale operazioni: <strong>319</strong> · Cambio EUR/USD: <strong>1.0681</strong>
+      </div>
+    </header>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Valore Portafoglio (Titoli)</div>
+        <div class="kpi-val">3,187.18 €</div>
+        <div class="kpi-sub">Costo medio totale: 3,547.33 €</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Profitto / Perdita Latente</div>
+        <div class="kpi-val neg">-360.15 €</div>
+        <div class="kpi-sub neg">-10.15% sul capitale investito</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Patrimonio Totale (Titoli + Cash)</div>
+        <div class="kpi-val">3,220.02 €</div>
+        <div class="kpi-sub">Liquidità stimata: 32.84 €</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Depositi Netti / Interessi</div>
+        <div class="kpi-val">1,091.00 €</div>
+        <div class="kpi-sub">Interessi/Div: +3.52 € · Fee: 21.78 €</div>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="panel" style="margin-bottom:0;">
+        <h2><span>📊 Capitale Investito Cumulativo (PAC & Acquisti)</span></h2>
+        <div id="chartTimeline" style="height:320px;"></div>
+      </div>
+      <div class="panel" style="margin-bottom:0;">
+        <h2><span>🍩 Allocazione Portafoglio</span></h2>
+        <div id="chartAlloc" style="height:320px;"></div>
+      </div>
+    </div>
+
+    <div class="charts-grid" style="margin-top:20px;">
+      <div class="panel" style="margin-bottom:0;">
+        <h2><span>📅 Acquisti Mensili (€)</span></h2>
+        <div id="chartMonthly" style="height:290px;"></div>
+      </div>
+      <div class="panel" style="margin-bottom:0;">
+        <h2><span>🎯 Rendimento % per Asset</span></h2>
+        <div id="chartPerf" style="height:290px;"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+      <h2><span>💼 Posizioni Attive in Portafoglio</span><span style="font-size:11px;color:var(--muted);">Prezzi in EUR via Yahoo Finance</span></h2>
+      <div class="table-wrap">
+        <table id="positionsTable">
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Ticker</th>
+              <th>Quote</th>
+              <th>PMC (€)</th>
+              <th>Prezzo Live (€)</th>
+              <th>Oggi</th>
+              <th>Investito (€)</th>
+              <th>Valore (€)</th>
+              <th>P/L (€)</th>
+              <th>P/L (%)</th>
+              <th>Peso</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2><span>🧾 Ultime 60 Operazioni</span></h2>
+      <div class="filter-bar">
+        <input type="text" id="opSearch" placeholder="🔍 Filtra per titolo, data o tipo (es. NVIDIA, BUY, 2026-12)..." oninput="renderOps()" />
+      </div>
+      <div class="table-wrap">
+        <table id="opsTable">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Tipo</th>
+              <th>Asset / Descrizione</th>
+              <th>Quote</th>
+              <th>Prezzo (€)</th>
+              <th>Importo (€)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>QuantumTrack • Generato automaticamente dal tuo export Trade Republic · Dati personali e IBAN rimossi per la pubblicazione pubblica.</footer>
+  </div>
+
+  <script>
+    const DATA = {"generated_at": "18/12/2026 17:06", "eur_usd": 1.0681, "total_operations": 319, "last_operation_date": "2026-12-16", "kpis": {"market_value": 3187.18, "cost_basis": 3547.33, "unrealized_pl": -360.15, "unrealized_pct": -10.15, "realized_pl": 289.43, "total_deposits": 1091.0, "cash_balance": 32.84, "interest_and_dividends": 3.52, "fees_and_taxes": 21.78, "total_net_worth": 3220.02}, "positions": [{"symbol": "NL0010273215", "name": "ASML Holding NV", "ticker": "ASML", "logo": "https://www.google.com/s2/favicons?domain=asml.com&sz=128", "asset_class": "STOCK", "shares": 1.383235, "avg_price": 1446.739, "live_price": 1313.3576, "day_change_pct": 2.77, "cost_basis": 2001.18, "market_value": 1816.68, "unrealized_pl": -184.5, "unrealized_pct": -9.22, "buys_count": 3, "weight_pct": 57.0}, {"symbol": "US67066G1040", "name": "NVIDIA Corp", "ticker": "NVDA", "logo": "https://www.google.com/s2/favicons?domain=nvidia.com&sz=128", "asset_class": "STOCK", "shares": 1.917569, "avg_price": 171.5714, "live_price": 128.1597, "day_change_pct": 1.88, "cost_basis": 329.0, "market_value": 245.76, "unrealized_pl": -83.24, "unrealized_pct": -25.3, "buys_count": 16, "weight_pct": 7.71}, {"symbol": "SOL", "name": "Solana (SOL)", "ticker": "SOL-EUR", "logo": "https://www.google.com/s2/favicons?domain=solana.com&sz=128", "asset_class": "CRYPTO", "shares": 4.481116, "avg_price": 66.9476, "live_price": 52.43, "day_change_pct": 0.38, "cost_basis": 300.0, "market_value": 234.94, "unrealized_pl": -65.06, "unrealized_pct": -21.69, "buys_count": 29, "weight_pct": 7.37}, {"symbol": "IE00B53SZB19", "name": "iShares NASDAQ 100 UCITS ETF", "ticker": "SXRV.DE", "logo": "https://www.google.com/s2/favicons?domain=ishares.com&sz=128", "asset_class": "FUND", "shares": 0.104884, "avg_price": 1372.9453, "live_price": 1486.2, "day_change_pct": 1.82, "cost_basis": 144.0, "market_value": 155.88, "unrealized_pl": 11.88, "unrealized_pct": 8.25, "buys_count": 44, "weight_pct": 4.89}, {"symbol": "IE00B4L5Y983", "name": "iShares Core MSCI World ETF", "ticker": "EUNL.DE", "logo": "https://www.google.com/s2/favicons?domain=ishares.com&sz=128", "asset_class": "FUND", "shares": 1.189547, "avg_price": 121.0545, "live_price": 129.86, "day_change_pct": 1.76, "cost_basis": 144.0, "market_value": 154.47, "unrealized_pl": 10.47, "unrealized_pct": 7.27, "buys_count": 44, "weight_pct": 4.85}, {"symbol": "IE00BMC38736", "name": "VanEck Semiconductor UCITS ETF", "ticker": "VVSM.DE", "logo": "https://www.google.com/s2/favicons?domain=vaneck.com&sz=128", "asset_class": "FUND", "shares": 1.87411, "avg_price": 76.8365, "live_price": 82.16, "day_change_pct": -0.21, "cost_basis": 144.0, "market_value": 153.98, "unrealized_pl": 9.98, "unrealized_pct": 6.93, "buys_count": 44, "weight_pct": 4.83}, {"symbol": "IE000U9ODG19", "name": "iShares Global Aerospace & Defence", "ticker": "5J50.DE", "logo": "https://www.google.com/s2/favicons?domain=ishares.com&sz=128", "asset_class": "FUND", "shares": 17.236688, "avg_price": 8.3543, "live_price": 8.45, "day_change_pct": 1.59, "cost_basis": 144.0, "market_value": 145.65, "unrealized_pl": 1.65, "unrealized_pct": 1.15, "buys_count": 44, "weight_pct": 4.57}, {"symbol": "IE00BKM4GZ66", "name": "iShares Core MSCI EM IMI ETF", "ticker": "IS3N.DE", "logo": "https://www.google.com/s2/favicons?domain=ishares.com&sz=128", "asset_class": "FUND", "shares": 3.221027, "avg_price": 44.7062, "live_price": 44.565, "day_change_pct": -0.16, "cost_basis": 144.0, "market_value": 143.55, "unrealized_pl": -0.45, "unrealized_pct": -0.32, "buys_count": 44, "weight_pct": 4.5}, {"symbol": "US08975B1098", "name": "BigBear.ai Holdings", "ticker": "BBAI", "logo": "https://www.google.com/s2/favicons?domain=bigbear.ai&sz=128", "asset_class": "STOCK", "shares": 83.290863, "avg_price": 2.3412, "live_price": 1.6103, "day_change_pct": 8.17, "cost_basis": 195.0, "market_value": 134.12, "unrealized_pl": -60.88, "unrealized_pct": -31.22, "buys_count": 16, "weight_pct": 4.21}, {"symbol": "DE000FD8FU17", "name": "Best Turbo auf Gold (Scaduto)", "ticker": "DE000FD8FU17", "logo": "https://www.google.com/s2/favicons?domain=gold.org&sz=128", "asset_class": "DERIVATIVE", "shares": 4.0, "avg_price": 0.5375, "live_price": 0.538, "day_change_pct": 0.0, "cost_basis": 2.15, "market_value": 2.15, "unrealized_pl": 0.0, "unrealized_pct": 0.09, "buys_count": 1, "weight_pct": 0.07}], "timeline": {"dates": ["2026-01-27", "2026-01-28", "2026-02-02", "2026-02-09", "2026-02-16", "2026-02-23", "2026-03-02", "2026-03-09", "2026-03-16", "2026-03-23", "2026-04-02", "2026-04-09", "2026-04-16", "2026-04-23", "2026-04-24", "2026-05-04", "2026-05-11", "2026-05-18", "2026-05-25", "2026-06-02", "2026-06-04", "2026-06-06", "2026-06-07", "2026-06-09", "2026-06-16", "2026-06-18", "2026-06-23", "2026-07-02", "2026-07-09", "2026-07-16", "2026-07-23", "2026-08-03", "2026-08-10", "2026-08-17", "2026-08-24", "2026-09-02", "2026-09-09", "2026-09-16", "2026-09-23", "2026-10-02", "2026-10-09", "2026-10-16", "2026-10-23", "2026-11-02", "2026-11-04", "2026-11-06", "2026-11-09", "2026-11-10", "2026-11-16", "2026-11-23", "2026-12-02", "2026-12-09", "2026-12-16"], "invested": [90.0, 92.15, 110.15, 128.15, 146.15, 164.15, 182.15, 200.15, 218.15, 236.15, 254.15, 272.15, 290.15, 308.15, 508.15, 526.15, 544.15, 562.15, 580.15, 598.15, 618.15, 638.15, 658.15, 676.15, 694.15, 734.15, 752.15, 770.15, 788.15, 806.15, 824.15, 1142.15, 1157.15, 1172.15, 1187.15, 1205.15, 1223.15, 1244.15, 2765.15, 2786.15, 2807.15, 2828.15, 2849.15, 2870.15, 2871.33, 3371.33, 3392.33, 3442.33, 3463.33, 3484.33, 3505.33, 3526.33, 3547.33]}, "monthly": {"months": ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"], "amounts": [92.15, 72.0, 72.0, 272.0, 72.0, 172.0, 72.0, 213.0, 1578.0, 84.0, 635.18, 63.0]}, "recent_ops": [{"date": "2026-12-16", "type": "BUY", "asset": "iShares Global Aerospace & Defence", "symbol": "IE000U9ODG19", "shares": 0.365096, "price": 8.217, "amount": -3.0}, {"date": "2026-12-16", "type": "BUY", "asset": "BigBear.ai Holdings", "symbol": "US08975B1098", "shares": 2.102312, "price": 1.427, "amount": -3.0}, {"date": "2026-12-16", "type": "BUY", "asset": "NVIDIA Corp", "symbol": "US67066G1040", "shares": 0.02653, "price": 113.0786, "amount": -3.0}, {"date": "2026-12-16", "type": "BUY", "asset": "iShares NASDAQ 100 UCITS ETF", "symbol": "IE00B53SZB19", "shares": 0.002138, "price": 1402.8, "amount": -3.0}, {"date": "2026-12-16", "type": "BUY", "asset": "iShares Core MSCI EM IMI ETF", "symbol": "IE00BKM4GZ66", "shares": 0.069311, "price": 43.283, "amount": -3.0}, {"date": "2026-12-16", "type": "BUY", "asset": "iShares Core MSCI World ETF", "symbol": "IE00B4L5Y983", "shares": 0.024222, "price": 123.8496, "amount": -3.0}, {"date": "2026-12-16", "type": "BUY", "asset": "VanEck Semiconductor UCITS ETF", "symbol": "IE00BMC38736", "shares": 0.039603, "price": 75.75, "amount": -3.0}, {"date": "2026-12-09", "type": "BUY", "asset": "iShares Global Aerospace & Defence", "symbol": "IE000U9ODG19", "shares": 0.353356, "price": 8.49, "amount": -3.0}, {"date": "2026-12-09", "type": "BUY", "asset": "BigBear.ai Holdings", "symbol": "US08975B1098", "shares": 1.807773, "price": 1.6595, "amount": -3.0}, {"date": "2026-12-09", "type": "BUY", "asset": "iShares NASDAQ 100 UCITS ETF", "symbol": "IE00B53SZB19", "shares": 0.002117, "price": 1417.0, "amount": -3.0}, {"date": "2026-12-09", "type": "BUY", "asset": "NVIDIA Corp", "symbol": "US67066G1040", "shares": 0.024594, "price": 121.98, "amount": -3.0}, {"date": "2026-12-09", "type": "BUY", "asset": "iShares Core MSCI EM IMI ETF", "symbol": "IE00BKM4GZ66", "shares": 0.06733, "price": 44.556, "amount": -3.0}, {"date": "2026-12-09", "type": "BUY", "asset": "iShares Core MSCI World ETF", "symbol": "IE00B4L5Y983", "shares": 0.023323, "price": 128.6251, "amount": -3.0}, {"date": "2026-12-09", "type": "BUY", "asset": "VanEck Semiconductor UCITS ETF", "symbol": "IE00BMC38736", "shares": 0.041034, "price": 73.11, "amount": -3.0}, {"date": "2026-12-02", "type": "BUY", "asset": "iShares Global Aerospace & Defence", "symbol": "IE000U9ODG19", "shares": 0.36062, "price": 8.319, "amount": -3.0}, {"date": "2026-12-02", "type": "BUY", "asset": "BigBear.ai Holdings", "symbol": "US08975B1098", "shares": 1.615074, "price": 1.8575, "amount": -3.0}, {"date": "2026-12-02", "type": "BUY", "asset": "iShares NASDAQ 100 UCITS ETF", "symbol": "IE00B53SZB19", "shares": 0.002074, "price": 1446.4, "amount": -3.0}, {"date": "2026-12-02", "type": "BUY", "asset": "iShares Core MSCI EM IMI ETF", "symbol": "IE00BKM4GZ66", "shares": 0.066245, "price": 45.286, "amount": -3.0}, {"date": "2026-12-02", "type": "BUY", "asset": "NVIDIA Corp", "symbol": "US67066G1040", "shares": 0.021468, "price": 139.74, "amount": -3.0}, {"date": "2026-12-02", "type": "BUY", "asset": "iShares Core MSCI World ETF", "symbol": "IE00B4L5Y983", "shares": 0.022985, "price": 130.5193, "amount": -3.0}, {"date": "2026-12-02", "type": "BUY", "asset": "VanEck Semiconductor UCITS ETF", "symbol": "IE00BMC38736", "shares": 0.038163, "price": 78.61, "amount": -3.0}, {"date": "2026-12-01", "type": "INTEREST_PAYMENT", "asset": "Interessi Liquidità", "symbol": "", "shares": 0.0, "price": 0.0, "amount": 0.11}, {"date": "2026-11-30", "type": "TRANSFER_INBOUND", "asset": "Deposito / Bonifico", "symbol": "", "shares": 0.0, "price": 0.0, "amount": 90.0}, {"date": "2026-11-23", "type": "BUY", "asset": "iShares Global Aerospace & Defence", "symbol": "IE000U9ODG19", "shares": 0.385109, "price": 7.79, "amount": -3.0}, {"date": "2026-11-23", "type": "BUY", "asset": "BigBear.ai Holdings", "symbol": "US08975B1098", "shares": 1.875586, "price": 1.5995, "amount": -3.0}, {"date": "2026-11-23", "type": "BUY", "asset": "iShares NASDAQ 100 UCITS ETF", "symbol": "IE00B53SZB19", "shares": 0.002119, "price": 1415.2, "amount": -3.0}, {"date": "2026-11-23", "type": "BUY", "asset": "NVIDIA Corp", "symbol": "US67066G1040", "shares": 0.019533, "price": 153.58, "amount": -3.0}, {"date": "2026-11-23", "type": "BUY", "asset": "iShares Core MSCI EM IMI ETF", "symbol": "IE00BKM4GZ66", "shares": 0.068405, "price": 43.856, "amount": -3.0}, {"date": "2026-11-23", "type": "BUY", "asset": "iShares Core MSCI World ETF", "symbol": "IE00B4L5Y983", "shares": 0.023762, "price": 126.25, "amount": -3.0}, {"date": "2026-11-23", "type": "BUY", "asset": "VanEck Semiconductor UCITS ETF", "symbol": "IE00BMC38736", "shares": 0.041643, "price": 72.04, "amount": -3.0}, {"date": "2026-11-16", "type": "BUY", "asset": "iShares Global Aerospace & Defence", "symbol": "IE000U9ODG19", "shares": 0.372902, "price": 8.045, "amount": -3.0}, {"date": "2026-11-16", "type": "BUY", "asset": "BigBear.ai Holdings", "symbol": "US08975B1098", "shares": 1.751313, "price": 1.713, "amount": -3.0}, {"date": "2026-11-16", "type": "BUY", "asset": "iShares NASDAQ 100 UCITS ETF", "symbol": "IE00B53SZB19", "shares": 0.002103, "price": 1426.1998, "amount": -3.0}, {"date": "2026-11-16", "type": "BUY", "asset": "NVIDIA Corp", "symbol": "US67066G1040", "shares": 0.020695, "price": 144.96, "amount": -3.0}, {"date": "2026-11-16", "type": "BUY", "asset": "iShares Core MSCI EM IMI ETF", "symbol": "IE00BKM4GZ66", "shares": 0.068112, "price": 44.045, "amount": -3.0}, {"date": "2026-11-16", "type": "BUY", "asset": "iShares Core MSCI World ETF", "symbol": "IE00B4L5Y983", "shares": 0.023113, "price": 129.7944, "amount": -3.0}, {"date": "2026-11-16", "type": "BUY", "asset": "VanEck Semiconductor UCITS ETF", "symbol": "IE00BMC38736", "shares": 0.037745, "price": 79.48, "amount": -3.0}, {"date": "2026-11-10", "type": "BUY", "asset": "NVIDIA Corp", "symbol": "US67066G1040", "shares": 0.331125, "price": 151.0, "amount": -50.0}, {"date": "2026-11-09", "type": "BUY", "asset": "iShares Global Aerospace & Defence", "symbol": "IE000U9ODG19", "shares": 0.375563, "price": 7.988, "amount": -3.0}, {"date": "2026-11-09", "type": "BUY", "asset": "BigBear.ai Holdings", "symbol": "US08975B1098", "shares": 1.455604, "price": 2.061, "amount": -3.0}, {"date": "2026-11-09", "type": "BUY", "asset": "iShares NASDAQ 100 UCITS ETF", "symbol": "IE00B53SZB19", "shares": 0.002107, "price": 1423.8, "amount": -3.0}, {"date": "2026-11-09", "type": "BUY", "asset": "NVIDIA Corp", "symbol": "US67066G1040", "shares": 0.018811, "price": 159.4799, "amount": -3.0}, {"date": "2026-11-09", "type": "BUY", "asset": "iShares Core MSCI EM IMI ETF", "symbol": "IE00BKM4GZ66", "shares": 0.067415, "price": 44.5, "amount": -3.0}, {"date": "2026-11-09", "type": "BUY", "asset": "iShares Core MSCI World ETF", "symbol": "IE00B4L5Y983", "shares": 0.023388, "price": 128.27, "amount": -3.0}, {"date": "2026-11-09", "type": "BUY", "asset": "VanEck Semiconductor UCITS ETF", "symbol": "IE00BMC38736", "shares": 0.039385, "price": 76.17, "amount": -3.0}, {"date": "2026-11-06", "type": "BUY", "asset": "ASML Holding NV", "symbol": "NL0010273215", "shares": 0.385683, "price": 1296.4, "amount": -500.0}, {"date": "2026-11-06", "type": "TRANSFER_INSTANT_INBOUND", "asset": "Giuseppe & Ornella De Pascali", "symbol": "", "shares": 0.0, "price": 0.0, "amount": 500.0}, {"date": "2026-11-04", "type": "BUY", "asset": "ASML Holding NV", "symbol": "NL0010273215", "shares": 0.000875, "price": 1349.0, "amount": -1.18}, {"date": "2026-11-04", "type": "DIVIDEND", "asset": "ASML Holding NV", "symbol": "NL0010273215", "shares": 0.996677, "price": 0.0, "amount": 1.59}, {"date": "2026-11-02", "type": "BUY", "asset": "iShares Global Aerospace & Defence", "symbol": "IE000U9ODG19", "shares": 0.371609, "price": 8.073, "amount": -3.0}, {"date": "2026-11-02", "type": "BUY", "asset": "BigBear.ai Holdings", "symbol": "US08975B1098", "shares": 1.227998, "price": 2.443, "amount": -3.0}, {"date": "2026-11-02", "type": "BUY", "asset": "iShares NASDAQ 100 UCITS ETF", "symbol": "IE00B53SZB19", "shares": 0.002038, "price": 1471.4, "amount": -3.0}, {"date": "2026-11-02", "type": "BUY", "asset": "NVIDIA Corp", "symbol": "US67066G1040", "shares": 0.016084, "price": 186.52, "amount": -3.0}, {"date": "2026-11-02", "type": "BUY", "asset": "iShares Core MSCI EM IMI ETF", "symbol": "IE00BKM4GZ66", "shares": 0.066137, "price": 45.3601, "amount": -3.0}, {"date": "2026-11-02", "type": "BUY", "asset": "iShares Core MSCI World ETF", "symbol": "IE00B4L5Y983", "shares": 0.023118, "price": 129.7656, "amount": -3.0}, {"date": "2026-11-02", "type": "BUY", "asset": "VanEck Semiconductor UCITS ETF", "symbol": "IE00BMC38736", "shares": 0.034494, "price": 86.97, "amount": -3.0}, {"date": "2026-11-01", "type": "INTEREST_PAYMENT", "asset": "Interessi Liquidità", "symbol": "", "shares": 0.0, "price": 0.0, "amount": 0.19}, {"date": "2026-10-30", "type": "TRANSFER_INBOUND", "asset": "Deposito / Bonifico", "symbol": "", "shares": 0.0, "price": 0.0, "amount": 90.0}, {"date": "2026-10-23", "type": "BUY", "asset": "iShares Global Aerospace & Defence", "symbol": "IE000U9ODG19", "shares": 0.391747, "price": 7.658, "amount": -3.0}, {"date": "2026-10-23", "type": "BUY", "asset": "BigBear.ai Holdings", "symbol": "US08975B1098", "shares": 1.575216, "price": 1.9045, "amount": -3.0}]};
+
+    const fmtEur = (n) => Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const fmtPct = (n) => (n >= 0 ? '+' : '') + Number(n).toFixed(2) + '%';
+
+    // 1. Positions Table
+    const posTbody = document.querySelector('#positionsTable tbody');
+    DATA.positions.forEach(p => {
+      const plCls = p.unrealized_pl >= 0 ? 'pos' : 'neg';
+      const dayCls = p.day_change_pct >= 0 ? 'pos' : 'neg';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><div class="asset-cell">${p.logo ? `<img src="${p.logo}" alt="">` : ''}<span>${p.name}</span></div></td>
+        <td style="color:var(--muted);font-family:monospace;">${p.ticker}</td>
+        <td>${p.shares.toFixed(4)}</td>
+        <td>${fmtEur(p.avg_price)}</td>
+        <td><b>${fmtEur(p.live_price)}</b></td>
+        <td class="${dayCls}">${fmtPct(p.day_change_pct)}</td>
+        <td>${fmtEur(p.cost_basis)}</td>
+        <td><b>${fmtEur(p.market_value)}</b></td>
+        <td class="${plCls}"><b>${(p.unrealized_pl>=0?'+':'') + fmtEur(p.unrealized_pl)}</b></td>
+        <td class="${plCls}"><b>${fmtPct(p.unrealized_pct)}</b></td>
+        <td>${p.weight_pct.toFixed(1)}%</td>
+      `;
+      posTbody.appendChild(tr);
+    });
+
+    // 2. Recent Ops Table
+    function renderOps() {
+      const q = (document.getElementById('opSearch').value || '').toLowerCase();
+      const tbody = document.querySelector('#opsTable tbody');
+      tbody.innerHTML = '';
+      DATA.recent_ops
+        .filter(op => !q || `${op.date} ${op.type} ${op.asset} ${op.symbol}`.toLowerCase().includes(q))
+        .forEach(op => {
+          const pillCls = op.type === 'BUY' ? 'pill-buy' : (op.type === 'SELL' ? 'pill-sell' : 'pill-other');
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-family:monospace;color:var(--muted);">${op.date}</td>
+            <td><span class="pill ${pillCls}">${op.type}</span></td>
+            <td><b>${op.asset}</b></td>
+            <td>${op.shares > 0 ? op.shares.toFixed(4) : '—'}</td>
+            <td>${op.price > 0 ? fmtEur(op.price) : '—'}</td>
+            <td style="font-weight:700;">${fmtEur(Math.abs(op.amount))}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+    }
+    renderOps();
+
+    // 3. Plotly Charts
+    const darkLayout = {
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      font: { color: '#cbd5e1', family: '-apple-system, sans-serif', size: 11 },
+      margin: { t: 10, r: 16, b: 36, l: 50 },
+      xaxis: { gridcolor: 'rgba(36,50,74,0.5)' },
+      yaxis: { gridcolor: 'rgba(36,50,74,0.5)' }
+    };
+
+    Plotly.newPlot('chartTimeline', [{
+      x: DATA.timeline.dates,
+      y: DATA.timeline.invested,
+      type: 'scatter',
+      mode: 'lines',
+      fill: 'tozeroy',
+      line: { color: '#38bdf8', width: 2.5 },
+      fillcolor: 'rgba(56,189,248,0.14)',
+      name: 'Investito (€)'
+    }], darkLayout, { responsive: true, displayModeBar: false });
+
+    Plotly.newPlot('chartAlloc', [{
+      labels: DATA.positions.map(p => p.name.length > 22 ? p.name.slice(0,22)+'…' : p.name),
+      values: DATA.positions.map(p => p.market_value),
+      type: 'pie',
+      hole: 0.52,
+      textinfo: 'percent',
+      marker: { colors: ['#38bdf8','#818cf8','#10b981','#f59e0b','#f43f5e','#22d3ee','#a78bfa','#fb7185','#34d399'] }
+    }], {
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      font: { color: '#cbd5e1', size: 11 },
+      margin: { t: 10, r: 10, b: 10, l: 10 },
+      legend: { orientation: 'v', font: { size: 10 } }
+    }, { responsive: true, displayModeBar: false });
+
+    Plotly.newPlot('chartMonthly', [{
+      x: DATA.monthly.months,
+      y: DATA.monthly.amounts,
+      type: 'bar',
+      marker: { color: '#818cf8' }
+    }], darkLayout, { responsive: true, displayModeBar: false });
+
+    const sortedPerf = [...DATA.positions].sort((a, b) => a.unrealized_pct - b.unrealized_pct);
+    Plotly.newPlot('chartPerf', [{
+      y: sortedPerf.map(p => p.ticker),
+      x: sortedPerf.map(p => p.unrealized_pct),
+      type: 'bar',
+      orientation: 'h',
+      marker: { color: sortedPerf.map(p => p.unrealized_pct >= 0 ? '#10b981' : '#f43f5e') }
+    }], {
+      ...darkLayout,
+      margin: { t: 10, r: 20, b: 36, l: 70 }
+    }, { responsive: true, displayModeBar: false });
+  </script>
+</body>
+</html>

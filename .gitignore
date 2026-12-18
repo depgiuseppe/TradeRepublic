@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.pyc
+.streamlit/
+.agents/
+.claude/
+# Escludi i CSV grezzi di Trade Republic (contengono IBAN e dati personali)
+*.csv
+latest_export_label.txt
