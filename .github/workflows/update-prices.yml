@@ -1,0 +1,59 @@
+name: Update Market Prices Daily
+
+on:
+  schedule:
+    # Lunedi-Venerdi alle 19:30 UTC (20:30 CET / 21:30 CEST, dopo chiusura Europa e USA)
+    - cron: '30 19 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-market-prices
+  cancel-in-progress: false
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Refresh market quotes and rebuild static PWA
+        run: python3 scripts/update_prices_cloud.py
+
+      - name: Verify generated HTML & Service Worker JavaScript syntax
+        run: |
+          node --check sw.js
+          python3 - <<'PY'
+          import re, subprocess, tempfile
+          html = open("index.html", encoding="utf-8").read()
+          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html)
+          inline = [s for s in scripts if s.strip()]
+          assert inline, "No inline script blocks found"
+          for i, code in enumerate(inline):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as f:
+                  f.write(code)
+                  path = f.name
+              subprocess.run(["node", "--check", path], check=True)
+          print(f"✅ Verified {len(inline)} inline script block(s) + sw.js")
+          PY
+
+      - name: Commit and push updated prices
+        run: |
+          git config user.name "QuantumTrack Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add portfolio_data.json index.html manifest.json sw.js icons/
+          if git diff --cached --quiet; then
+            echo "Nessuna variazione da committare."
+          else
+            DATE_STR=$(date -u +"%Y-%m-%d %H:%M UTC")
+            git commit -m "chore(prices): auto-update market quotes ($DATE_STR)"
+            git push origin HEAD:main
+          fi

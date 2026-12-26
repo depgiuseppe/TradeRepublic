@@ -1,0 +1,30 @@
+{
+  "name": "QuantumTrack • Trade Republic Portfolio",
+  "short_name": "QuantumTrack",
+  "description": "Dashboard FinTech offline-ready per portafoglio Trade Republic: analisi PMC/PAC, benchmark MSCI World & S&P 500, fiscalità italiana 12,5%/26%, ribilanciamento smart e simulatore PAC.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "lang": "it-IT",
+  "categories": [
+    "finance",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
